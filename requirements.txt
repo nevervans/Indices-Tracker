@@ -1,5 +1,6 @@
 jugaad-data
+bse
 yfinance
 openpyxl
-bse
-akshare
+pandas
+requests

@@ -1,52 +1,110 @@
-name: Update indices tracker
+name: Update indices
 
+# Sundays 09:00 IST (03:30 UTC) - Friday's close has posted and Monday stays
+# free for review. workflow_dispatch matters as much as the schedule: Eastmoney
+# times out from the home ISP, so CSI 300 only refreshes reliably here.
 on:
   schedule:
-    - cron: '30 3 * * 0'   # Sunday 09:00 IST
+    - cron: '30 3 * * 0'
   workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: 'Ignore the cache and re-backfill every series to 2001'
+        type: boolean
+        default: false
+      run_migration:
+        description: 'One-time only: seed the dual-basis cache from CA_Equity_Markets_Tracker.xlsx'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: update-indices
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: '3.12'
+          cache: pip
 
-      - run: pip install -r requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
-      - name: Refresh cached history (only pulls new dates after the first run)
-        run: python refresh_history.py --config indices_config.csv
-
-      - name: Build the standard Tracker sheet from the cache
-        run: python query_returns.py --all --output tracker_auto.xlsx
-
-      - name: Rebuild CA_Equity_Markets_Tracker.xlsx fresh (formulas always come from the untouched
-          pristine template, never from last week's output - a binary .xlsx that both this Action
-          and a person can edit is exactly what corrupted the file once already)
+      # One-time only. Must run BEFORE any refresh: with the cache seeded,
+      # the refresher appends incrementally and keeps the 2001-onwards depth
+      # the v1 workbook carries. Without it, every series full-backfills from
+      # whatever the free feeds happen to serve.
+      - name: Migrate v1 history into the dual-basis cache
+        if: inputs.run_migration
         run: |
-          python build_tracker.py \
-            --config indices_config.csv \
-            --old-tracker tracker_template_PRISTINE_DO_NOT_EDIT.xlsx \
-            --output CA_Equity_Markets_Tracker.xlsx
+          python migrate_cache.py \
+            --old-tracker CA_Equity_Markets_Tracker.xlsx \
+            --config indices_config_v3.csv \
+            --history-dir history
 
-      - name: Commit updated history + trackers
+      - name: Refresh history
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add history/ tracker_auto.xlsx CA_Equity_Markets_Tracker.xlsx
-          git diff --cached --quiet || git commit -m "Weekly indices update $(date +'%Y-%m-%d')"
-          git push
+          if [ "${{ inputs.full_refresh }}" = "true" ]; then
+            python refresh_history_v2.py --config indices_config_v3.csv --full
+          else
+            python refresh_history_v2.py --config indices_config_v3.csv
+          fi
 
-      - name: Also upload as workflow artifacts
-        uses: actions/upload-artifact@v4
+      - name: Build workbook
+        run: |
+          mkdir -p output
+          python build_tracker_v4.py \
+            --config indices_config_v3.csv \
+            --history-dir history \
+            --output output/CA_Equity_Markets_Tracker.xlsx
+
+      # Guard rail: a workbook that built but holds no data is worse than a
+      # failed run, because it looks fine. Fail loudly instead of committing it.
+      - name: Sanity check the output
+        run: |
+          python - <<'PY'
+          import sys, openpyxl
+          wb = openpyxl.load_workbook("output/CA_Equity_Markets_Tracker.xlsx")
+          need = {"Tracker", "NAV", "Indices Return", "Coverage"}
+          missing = need - set(wb.sheetnames)
+          if missing:
+              sys.exit(f"missing sheets: {missing}")
+          nav = wb["NAV"]
+          if nav.max_row < 1000:
+              sys.exit(f"NAV has only {nav.max_row} rows - the cache looks empty")
+          if wb["Indices Return"].sheet_state != "hidden":
+              sys.exit("Indices Return is not hidden")
+          print(f"OK: {len(wb.sheetnames)} sheets, NAV to row {nav.max_row}")
+          PY
+
+      - name: Commit cache and output
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history output
+          if git diff --staged --quiet; then
+            echo "nothing changed"
+          else
+            git commit -m "data: automated refresh $(date -u +%Y-%m-%d)"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      # Also published as a build artifact, so a failed commit step still
+      # leaves you a downloadable workbook.
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: trackers
-          path: |
-            tracker_auto.xlsx
-            CA_Equity_Markets_Tracker.xlsx
+          name: CA_Equity_Markets_Tracker
+          path: output/CA_Equity_Markets_Tracker.xlsx
+          retention-days: 30

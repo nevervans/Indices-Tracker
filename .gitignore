@@ -1,3 +1,10 @@
 __pycache__/
 *.pyc
 .cache/
+.bse_downloads/
+.bse_probe/
+venv/
+
+# Legacy v1 outputs - regenerate from the v4 pipeline instead.
+/tracker_auto.xlsx
+/full_report.xlsx

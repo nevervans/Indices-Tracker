@@ -1,0 +1,59 @@
+label,group,basis_mode,pri_source,pri_symbol,tri_source,tri_symbol,tri_basis,notes
+Nifty 50,Megacap Indices,dual,nse_price,NIFTY 50,nse_tri,NIFTY 50,native,
+Sensex,Megacap Indices,dual,yahoo,^BSESN,bse,SENSEX_TRI_PROBE,probe,"BSE publishes a SENSEX TRI. Run probe_coverage.py to resolve the Indx_cd, then paste it here."
+Nifty Next 50,Large Cap Indices,dual,nse_price,NIFTY NEXT 50,nse_tri,NIFTY NEXT 50,native,
+Nifty 100,Large Cap Indices,dual,nse_price,NIFTY 100,nse_tri,NIFTY 100,native,
+Nifty50 Equal Weight,Large Cap Indices,dual,nse_price,NIFTY50 EQUAL WEIGHT,nse_tri,NIFTY50 EQUAL WEIGHT,native,
+Nifty100 Equal Weight,Large Cap Indices,dual,nse_price,NIFTY100 EQUAL WEIGHT,nse_tri,NIFTY100 EQUAL WEIGHT,native,
+Nifty 200,Large Cap Indices,dual,nse_price,NIFTY 200,nse_tri,NIFTY 200,native,
+Nifty Large Midcap 250,Large Cap Indices,dual,nse_price,NIFTY LARGEMIDCAP 250,nse_tri,NIFTY LARGEMIDCAP 250,native,
+Nifty Midcap 150,Midcap & Smallcap Indices,dual,nse_price,NIFTY MIDCAP 150,nse_tri,NIFTY MIDCAP 150,native,
+Nifty Smallcap 250,Midcap & Smallcap Indices,dual,nse_price,NIFTY SMALLCAP 250,nse_tri,NIFTY SMALLCAP 250,native,
+Nifty MidSmall 400,Midcap & Smallcap Indices,dual,nse_price,NIFTY MIDSMALLCAP 400,nse_tri,NIFTY MIDSMALLCAP 400,native,
+Nifty 500,Total Cap Indices,dual,nse_price,NIFTY 500,nse_tri,NIFTY 500,native,
+BSE 500,Total Cap Indices,dual,bse,BSE500,bse,BSE500_TRI_PROBE,probe,S&P BSE 500 TRI exists. Resolve the Indx_cd via probe_coverage.py.
+Nifty 100 Low Volatility 30,Single Factor Indices,dual,nse_price,NIFTY100 LOW VOLATILITY 30,nse_tri,NIFTY100 LOW VOLATILITY 30,native,
+Nifty 100 Quality 30,Single Factor Indices,dual,nse_price,NIFTY100 QUALITY 30,nse_tri,NIFTY100 QUALITY 30,native,
+Nifty 200 Value 30,Single Factor Indices,dual,nse_price,NIFTY200 VALUE 30,nse_tri,NIFTY200 VALUE 30,native,
+Nifty 200 Momentum 30,Single Factor Indices,dual,nse_price,NIFTY200 MOMENTUM 30,nse_tri,NIFTY200 MOMENTUM 30,native,
+Nifty 200 Quality 30,Single Factor Indices,dual,nse_price,NIFTY200 QUALITY 30,nse_tri,NIFTY200 QUALITY 30,native,
+Nifty Alpha 50,Single Factor Indices,dual,nse_price,NIFTY ALPHA 50,nse_tri,NIFTY ALPHA 50,native,
+Nifty Alpha Low Volatility 30,Single Factor Indices,dual,nse_price,NIFTY ALPHA LOW-VOLATILITY 30,nse_tri,NIFTY ALPHA LOW-VOLATILITY 30,native,
+Nifty India Defence,Sectoral Indices,dual,nse_price,NIFTY INDIA DEFENCE,nse_tri,NIFTY INDIA DEFENCE,native,
+Nifty PSU Bank,Sectoral Indices,dual,nse_price,NIFTY PSU BANK,nse_tri,NIFTY PSU BANK,native,
+Nifty Bank,Sectoral Indices,dual,nse_price,NIFTY BANK,nse_tri,NIFTY BANK,native,
+Nifty Private Bank,Sectoral Indices,dual,nse_price,NIFTY PRIVATE BANK,nse_tri,NIFTY PRIVATE BANK,native,
+Nifty Financial Services,Sectoral Indices,dual,nse_price,NIFTY FINANCIAL SERVICES,nse_tri,NIFTY FINANCIAL SERVICES,native,
+Nifty PSE,Sectoral Indices,dual,nse_price,NIFTY PSE,nse_tri,NIFTY PSE,native,
+Nifty Realty,Sectoral Indices,dual,nse_price,NIFTY REALTY,nse_tri,NIFTY REALTY,native,
+Nifty Auto,Sectoral Indices,dual,nse_price,NIFTY AUTO,nse_tri,NIFTY AUTO,native,
+Nifty India Manufacturing,Sectoral Indices,dual,nse_price,NIFTY INDIA MANUFACTURING,nse_tri,NIFTY INDIA MANUFACTURING,native,
+Nifty Infrastructure,Sectoral Indices,dual,nse_price,NIFTY INFRASTRUCTURE,nse_tri,NIFTY INFRASTRUCTURE,native,
+Nifty Healthcare,Sectoral Indices,dual,nse_price,NIFTY HEALTHCARE,nse_tri,NIFTY HEALTHCARE,native,
+Nifty Metal,Sectoral Indices,dual,nse_price,NIFTY METAL,nse_tri,NIFTY METAL,native,
+BSE Consumer Discretionary,Sectoral Indices,dual,bse,SPBSCDIP,bse,SPBSCDIT,probe,S&P BSE codes pair price (…IP) with total return (…IT). Probe SPBSCDIT before trusting.
+Nifty Commodities,Sectoral Indices,dual,nse_price,NIFTY COMMODITIES,nse_tri,NIFTY COMMODITIES,native,
+Nifty FMCG,Sectoral Indices,dual,nse_price,NIFTY FMCG,nse_tri,NIFTY FMCG,native,
+BSE Utilities,Sectoral Indices,dual,bse,SPBSUTIP,bse,SPBSUTIT,probe,Same …IP / …IT pairing as Consumer Discretionary. Probe first.
+Nifty100 ESG,Sectoral Indices,dual,nse_price,NIFTY100 ESG,nse_tri,NIFTY100 ESG,native,
+Nifty Oil & Gas,Sectoral Indices,dual,nse_price,NIFTY OIL & GAS,nse_tri,NIFTY OIL & GAS,native,
+Nifty Energy,Sectoral Indices,dual,nse_price,NIFTY ENERGY,nse_tri,NIFTY ENERGY,native,
+Nifty IT,Sectoral Indices,dual,nse_price,NIFTY IT,nse_tri,NIFTY IT,native,
+Nifty 10 Yr Benchmark G-Sec,Debt Indices,dual,nse_price,NIFTY 10 YR BENCHMARK G-SEC,nse_tri,NIFTY 10 YR BENCHMARK G-SEC,native,"NSE publishes both bases. The TRI is the one to quote - a bond index price return strips the coupon, which is most of the return."
+Nifty 5 Yr Benchmark G-Sec,Debt Indices,dual,nse_price,NIFTY 5 YR BENCHMARK G-SEC,nse_tri,NIFTY 5 YR BENCHMARK G-SEC,native,
+India VIX,Volatility,single,nse_price,INDIA VIX,,,n/a,"A volatility level, not an investable index. Short-period changes are meaningful; the multi-year CAGR columns are not - read them as N/M."
+S&P 500 (US),Global Indices (Local Ccy),single,yahoo,^GSPC,,,n/a,^SP500TR is S&P's own gross total return index. USD.
+Nasdaq 100 (US),Global Indices (Local Ccy),single,yahoo,^NDX,,,n/a,^XNDX is the Nasdaq-100 Total Return index. USD.
+Nikkei 225 (Japan),Global Indices (Local Ccy),single,yahoo,^N225,,,n/a,"No Nikkei TR feed on Yahoo. 1321.T is the Nomura Nikkei 225 ETF, dividend-adjusted, JPY. Carries fund fees and tracking error."
+DAX (Germany),Global Indices (Local Ccy),single,yahoo,^GDAXI,,,n/a,"^GDAXI is the DAX Performance index, i.e. total return. It is the series the market quotes as 'the DAX', so it is kept, but it is not on the same basis as the other global price indices."
+CAC 40 (France),Global Indices (Local Ccy),single,yahoo,^FCHI,,,n/a,"Amundi CAC 40 ETF, dividend-adjusted, EUR. Proxy, not the official CAC 40 GR index."
+FTSE 100 (UK),Global Indices (Local Ccy),single,yahoo,^FTSE,,,n/a,"iShares Core FTSE 100 UCITS ETF, dividend-adjusted, GBP. Proxy."
+Hang Seng (Hong Kong),Global Indices (Local Ccy),single,yahoo,^HSI,,,n/a,"Tracker Fund of Hong Kong, dividend-adjusted, HKD. Proxy."
+CSI 300 (China),Global Indices (Local Ccy),single,akshare,000300,,,n/a,CSI publishes H00300 as the CSI 300 full-return index. Probe Eastmoney secid 1.H00300.
+KOSPI (South Korea),Global Indices (Local Ccy),single,yahoo,^KS11,,,n/a,"KODEX 200 ETF, dividend-adjusted, KRW. Tracks KOSPI 200, not the full KOSPI Composite - a close but not exact proxy."
+TAIEX (Taiwan),Global Indices (Local Ccy),single,yahoo,^TWII,,,n/a,"Yuanta Taiwan Top 50 ETF, dividend-adjusted, TWD. Tracks the FTSE TWSE Taiwan 50, not TAIEX. Taiwan's ~3-4% dividend yield makes the PRI badly understate the market, so a TR view matters more here than anywhere else in this list."
+MSCI Emerging Markets,Global Indices (Local Ccy),single,yahoo,EEM,,,n/a,"iShares MSCI EM ETF, price only, USD. MSCI indices are not on a free feed, so this is a proxy carrying fund fees and tracking error."
+MSCI World,Global Indices (Local Ccy),single,yahoo,URTH,,,n/a,"iShares MSCI World ETF, price only, USD. Proxy, same caveat as MSCI EM."
+USD/INR,Currency and Gold,single,yahoo,INR=X,,,n/a,A spot rate has no total-return concept.
+Gold (USD),Currency and Gold,single,yahoo,GC=F,,,n/a,"Front-month futures settle. No income, so PRI is the only meaningful basis."
+Silver (USD),Currency and Gold,single,yahoo,SI=F,,,n/a,Front-month futures settle.

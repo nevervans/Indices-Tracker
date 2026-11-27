@@ -1,0 +1,7 @@
+# A merged .xlsx is not a merged workbook. Excel "repairs" the result by
+# silently deleting formulas - this has already cost 672 of them once.
+*.xlsx binary -diff -merge
+*.xlsm binary -diff -merge
+
+# The history cache is plain CSV and should diff cleanly on every platform.
+history/*.csv text eol=lf
