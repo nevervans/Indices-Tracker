@@ -13,12 +13,17 @@ on:
         type: boolean
         default: false
       run_migration:
-        description: 'One-time only: seed the dual-basis cache from CA_Equity_Markets_Tracker.xlsx'
+        description: 'One-time only: seed the dual-basis cache from the existing CA_Equity_Markets_Tracker.xlsx'
         type: boolean
         default: false
 
 permissions:
   contents: write
+
+# Without this, Python buffers stdout when not attached to a terminal and the
+# log shows nothing until the step ends - a slow backfill looks like a hang.
+env:
+  PYTHONUNBUFFERED: "1"
 
 concurrency:
   group: update-indices
@@ -27,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
 
     steps:
       - uses: actions/checkout@v4
@@ -42,8 +47,7 @@ jobs:
 
       # One-time only. Must run BEFORE any refresh: with the cache seeded,
       # the refresher appends incrementally and keeps the 2001-onwards depth
-      # the v1 workbook carries. Without it, every series full-backfills from
-      # whatever the free feeds happen to serve.
+      # the v1 workbook carries. Skips any file that already exists.
       - name: Migrate v1 history into the dual-basis cache
         if: inputs.run_migration
         run: |
@@ -58,6 +62,23 @@ jobs:
             python refresh_history_v2.py --config indices_config_v3.csv --full
           else
             python refresh_history_v2.py --config indices_config_v3.csv
+          fi
+
+      # Runs even if refresh or build fails/times out, so whatever history was
+      # fetched is kept and the next run resumes incrementally instead of
+      # starting over.
+      - name: Commit history cache
+        if: always()
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history
+          if git diff --staged --quiet; then
+            echo "no history changes"
+          else
+            git commit -m "data: history cache $(date -u +%Y-%m-%d)"
+            git pull --rebase --autostash
+            git push
           fi
 
       - name: Build workbook
@@ -87,23 +108,22 @@ jobs:
           print(f"OK: {len(wb.sheetnames)} sheets, NAV to row {nav.max_row}")
           PY
 
-      - name: Commit cache and output
+      # Only reached if build and sanity check passed.
+      - name: Commit workbook
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history output
+          git add output
           if git diff --staged --quiet; then
-            echo "nothing changed"
+            echo "no workbook changes"
           else
-            git commit -m "data: automated refresh $(date -u +%Y-%m-%d)"
+            git commit -m "data: workbook $(date -u +%Y-%m-%d)"
             git pull --rebase --autostash
             git push
           fi
 
-      # Also published as a build artifact, so a failed commit step still
-      # leaves you a downloadable workbook.
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && hashFiles('output/CA_Equity_Markets_Tracker.xlsx') != ''
         with:
           name: CA_Equity_Markets_Tracker
           path: output/CA_Equity_Markets_Tracker.xlsx
