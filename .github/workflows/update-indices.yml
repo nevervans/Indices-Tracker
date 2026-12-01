@@ -65,8 +65,8 @@ jobs:
           fi
 
       # Runs even if refresh or build fails/times out, so whatever history was
-      # fetched is kept and the next run resumes incrementally instead of
-      # starting over.
+      # fetched is kept and the next run resumes incrementally. Only the small
+      # text CSVs go into git; the workbook never does (see "Publish" below).
       - name: Commit history cache
         if: always()
         run: |
@@ -90,7 +90,7 @@ jobs:
             --output output/CA_Equity_Markets_Tracker.xlsx
 
       # Guard rail: a workbook that built but holds no data is worse than a
-      # failed run, because it looks fine. Fail loudly instead of committing it.
+      # failed run, because it looks fine. Fail loudly instead of publishing it.
       - name: Sanity check the output
         run: |
           python - <<'PY'
@@ -108,19 +108,22 @@ jobs:
           print(f"OK: {len(wb.sheetnames)} sheets, NAV to row {nav.max_row}")
           PY
 
-      # Only reached if build and sanity check passed.
-      - name: Commit workbook
+      # The workbook is a 5 MB zip, so git would store a fresh full copy on
+      # every run (about 250 MB a year). A release asset can be replaced, so
+      # only the newest file ever exists. Only reached if the sanity check passed.
+      # Stable link: https://github.com/<owner>/<repo>/releases/download/latest/CA_Equity_Markets_Tracker.xlsx
+      - name: Publish workbook to the rolling "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add output
-          if git diff --staged --quiet; then
-            echo "no workbook changes"
+          STAMP="$(date -u +'%d-%m-%Y %H:%M UTC')"
+          NOTES="Rebuilt ${STAMP}. Replaced on every run - this is always the newest workbook. Open it and click Enable Editing if cells look empty."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --notes "${NOTES}" --latest
           else
-            git commit -m "data: workbook $(date -u +%Y-%m-%d)"
-            git pull --rebase --autostash
-            git push
+            gh release create latest --title "Latest workbook" --notes "${NOTES}" --latest
           fi
+          gh release upload latest output/CA_Equity_Markets_Tracker.xlsx --clobber
 
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('output/CA_Equity_Markets_Tracker.xlsx') != ''

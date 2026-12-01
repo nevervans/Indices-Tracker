@@ -8,3 +8,5 @@ venv/
 # Legacy v1 outputs - regenerate from the v4 pipeline instead.
 /tracker_auto.xlsx
 /full_report.xlsx
+
+output/
