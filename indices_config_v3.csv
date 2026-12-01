@@ -1,6 +1,6 @@
 label,group,basis_mode,pri_source,pri_symbol,tri_source,tri_symbol,tri_basis,notes
 Nifty 50,Megacap Indices,dual,nse_price,NIFTY 50,nse_tri,NIFTY 50,native,
-Sensex,Megacap Indices,dual,yahoo,^BSESN,bse,SENSEX_TRI_PROBE,probe,"BSE publishes a SENSEX TRI. Run probe_coverage.py to resolve the Indx_cd, then paste it here."
+Sensex,Megacap Indices,dual,yahoo,^BSESN,,,n/a,"BSE publishes no total-return series in its index archive (probe of all 166 BSE indices, 30-Nov-2026, found none). Shows N/A when the toggle is TRI; PRI mode works."
 Nifty Next 50,Large Cap Indices,dual,nse_price,NIFTY NEXT 50,nse_tri,NIFTY NEXT 50,native,
 Nifty 100,Large Cap Indices,dual,nse_price,NIFTY 100,nse_tri,NIFTY 100,native,
 Nifty50 Equal Weight,Large Cap Indices,dual,nse_price,NIFTY50 EQUAL WEIGHT,nse_tri,NIFTY50 EQUAL WEIGHT,native,
@@ -11,7 +11,7 @@ Nifty Midcap 150,Midcap & Smallcap Indices,dual,nse_price,NIFTY MIDCAP 150,nse_t
 Nifty Smallcap 250,Midcap & Smallcap Indices,dual,nse_price,NIFTY SMALLCAP 250,nse_tri,NIFTY SMALLCAP 250,native,
 Nifty MidSmall 400,Midcap & Smallcap Indices,dual,nse_price,NIFTY MIDSMALLCAP 400,nse_tri,NIFTY MIDSMALLCAP 400,native,
 Nifty 500,Total Cap Indices,dual,nse_price,NIFTY 500,nse_tri,NIFTY 500,native,
-BSE 500,Total Cap Indices,dual,bse,BSE500,bse,BSE500_TRI_PROBE,probe,S&P BSE 500 TRI exists. Resolve the Indx_cd via probe_coverage.py.
+BSE 500,Total Cap Indices,dual,bse,BSE500,,,n/a,"BSE publishes no total-return series in its index archive (probe of all 166 BSE indices, 30-Nov-2026, found none). Shows N/A when the toggle is TRI; PRI mode works."
 Nifty 100 Low Volatility 30,Single Factor Indices,dual,nse_price,NIFTY100 LOW VOLATILITY 30,nse_tri,NIFTY100 LOW VOLATILITY 30,native,
 Nifty 100 Quality 30,Single Factor Indices,dual,nse_price,NIFTY100 QUALITY 30,nse_tri,NIFTY100 QUALITY 30,native,
 Nifty 200 Value 30,Single Factor Indices,dual,nse_price,NIFTY200 VALUE 30,nse_tri,NIFTY200 VALUE 30,native,
@@ -31,15 +31,15 @@ Nifty India Manufacturing,Sectoral Indices,dual,nse_price,NIFTY INDIA MANUFACTUR
 Nifty Infrastructure,Sectoral Indices,dual,nse_price,NIFTY INFRASTRUCTURE,nse_tri,NIFTY INFRASTRUCTURE,native,
 Nifty Healthcare,Sectoral Indices,dual,nse_price,NIFTY HEALTHCARE,nse_tri,NIFTY HEALTHCARE,native,
 Nifty Metal,Sectoral Indices,dual,nse_price,NIFTY METAL,nse_tri,NIFTY METAL,native,
-BSE Consumer Discretionary,Sectoral Indices,dual,bse,SPBSCDIP,bse,SPBSCDIT,probe,S&P BSE codes pair price (…IP) with total return (…IT). Probe SPBSCDIT before trusting.
+BSE Consumer Discretionary,Sectoral Indices,dual,bse,SPBSCDIP,,,n/a,"BSE publishes no total-return series in its index archive (probe of all 166 BSE indices, 30-Nov-2026, found none). Shows N/A when the toggle is TRI; PRI mode works."
 Nifty Commodities,Sectoral Indices,dual,nse_price,NIFTY COMMODITIES,nse_tri,NIFTY COMMODITIES,native,
 Nifty FMCG,Sectoral Indices,dual,nse_price,NIFTY FMCG,nse_tri,NIFTY FMCG,native,
-BSE Utilities,Sectoral Indices,dual,bse,SPBSUTIP,bse,SPBSUTIT,probe,Same …IP / …IT pairing as Consumer Discretionary. Probe first.
+BSE Utilities,Sectoral Indices,dual,bse,SPBSUTIP,,,n/a,"BSE publishes no total-return series in its index archive (probe of all 166 BSE indices, 30-Nov-2026, found none). Shows N/A when the toggle is TRI; PRI mode works."
 Nifty100 ESG,Sectoral Indices,dual,nse_price,NIFTY100 ESG,nse_tri,NIFTY100 ESG,native,
 Nifty Oil & Gas,Sectoral Indices,dual,nse_price,NIFTY OIL & GAS,nse_tri,NIFTY OIL & GAS,native,
 Nifty Energy,Sectoral Indices,dual,nse_price,NIFTY ENERGY,nse_tri,NIFTY ENERGY,native,
 Nifty IT,Sectoral Indices,dual,nse_price,NIFTY IT,nse_tri,NIFTY IT,native,
-Nifty 10 Yr Benchmark G-Sec,Debt Indices,single,nse_price,NIFTY 10 YR BENCHMARK G-SEC,,,n/a,"Single series. NSE publishes this index with base 1000 on 03-01-2011 and it compounds at about 6.3% a year, which is a total-return profile (a price-only bond index would barely move). It has no separate TRI feed, so it is shown on one basis whatever the toggle says."
+Nifty 10 Yr Benchmark G-Sec,Debt Indices,dual,nse_price,NIFTY 10 YR BENCHMARK G-SEC (CLEAN PRICE),nse_price,NIFTY 10 YR BENCHMARK G-SEC,native,"PRI = NSE's clean-price index (no accrued interest). TRI = NSE's main 10 Yr Benchmark G-Sec index, base 1000 on 03-01-2011, which compounds at about 6.3% a year - a total-return profile. NSE's TRI file has no entry for it, so it is read through the price endpoint."
 India VIX,Volatility,single,nse_price,INDIA VIX,,,n/a,"A volatility level, not an investable index. Short-period changes are meaningful; the multi-year CAGR columns are not - read them as N/M."
 S&P 500 (US),Global Indices (Local Ccy),single,yahoo,^GSPC,,,n/a,^SP500TR is S&P's own gross total return index. USD.
 Nasdaq 100 (US),Global Indices (Local Ccy),single,yahoo,^NDX,,,n/a,^XNDX is the Nasdaq-100 Total Return index. USD.
