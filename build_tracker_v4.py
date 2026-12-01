@@ -836,26 +836,137 @@ def build_calendar_years(ws, entries, groups, last_row, first_year, last_year):
     ws.sheet_view.showGridLines = False
 
 
-def build_risk(ws, entries, grid, end):
-    """Volatility and drawdown, computed here rather than in Excel.
+def build_risk(ws, wc, entries, grid, start, end, last_row):
+    """Volatility and drawdown that follow the Analysis Date (Tracker!C5).
 
-    Sampled weekly on Fridays: the NAV grid is forward-filled across weekends
-    and holidays, so a daily standard deviation off it would be diluted by the
-    zero-return rows and understate volatility by about a sixth.
+    Both need things a plain formula cannot do without array formulas (a
+    running peak, a standard deviation of a moving window), so the work is
+    split in two on the hidden 'Risk calc' sheet:
 
-    One basis for every row. Price series exist for all indices and total
-    return does not (BSE TRI is missing), so using TRI where available would
-    put different bases side by side in one column.
+      * static tables that do not depend on the date: weekly returns and the
+        since-inception drawdown, one column per index (stored as integers in
+        1e-5 units, which compresses well and is far finer than the metrics
+        need);
+      * three window blocks (1Y, 3Y, 5Y) laid out RELATIVE to the as-of week,
+        so row k is always 'the week k-th from the end of the window'. Each
+        cell is an ordinary formula: level, running peak, drawdown.
+
+    Sampled weekly on Fridays, as before, because the NAV grid is
+    forward-filled across weekends and holidays and a daily standard
+    deviation off it would be diluted. One basis for every row (price
+    return), because total return does not exist for every index.
     """
-    import statistics
-
     ws["B2"] = "Risk"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = (f"Annualised volatility and peak-to-trough drawdown, weekly sampled, price return, "
-                f"as at {end:%d-%m-%Y}. Computed at build time - these do not move with the "
-                f"Analysis Date or the basis toggle.")
+    ws["B3"] = ("Annualised volatility and peak-to-trough drawdown, weekly sampled, price return, "
+                "measured to the Analysis Date set on the Tracker (C5). Windows are the 1, 3 and 5 "
+                "years ending on that date.")
     ws["B3"].font = Font(italic=True, size=9, color=GREY)
+    ws["B4"] = "As at"
+    ws["B4"].font = Font(bold=True, size=10)
+    ws["C4"] = "=Tracker!$C$5"
+    ws["C4"].number_format = "dd-mm-yyyy"
+    ws["C4"].border = BOX
+    ws["C4"].alignment = Alignment(horizontal="center")
+    ws.merge_cells("C4:D4")                 # column C is narrow (Basis); a date needs two
 
+    # ---------------------------------------------------------------- the rows
+    groups = list(dict.fromkeys(e["group"] for e in entries))
+    layout = []
+    for group, es in blocks(entries, groups):
+        rows = [e for e in es if e["label"] not in NOT_MEANINGFUL and grid[(e["label"], "pri")]]
+        if rows:
+            layout.append((group, rows))
+    rk = [e for _, rows in layout for e in rows]
+    n = len(rk)
+
+    # ---------------------------------------------------------- weekly calendar
+    d = start + timedelta(days=(4 - start.weekday()) % 7)      # first Friday
+    fridays = []
+    while d <= end:
+        fridays.append(d)
+        d += timedelta(days=7)
+    NW = len(fridays)
+    W0 = 5
+    wend = W0 + NW - 1
+    wd = f"$A${W0}:$A${wend}"
+    wdx = f"'Risk calc'!$A${W0}:$A${wend}"
+
+    wc.sheet_state = "hidden"
+    wc["A1"] = "Risk calc - generated, do not edit. Feeds the Risk sheet."
+    wc["A1"].font = Font(bold=True)
+    wc["A2"] = "Friday"
+    for i, f in enumerate(fridays):
+        c = wc.cell(row=W0 + i, column=1, value=datetime(f.year, f.month, f.day))
+        c.number_format = "dd-mm-yyyy"
+
+    colR = lambda i: 2 + i                  # weekly returns, 1e-5 units
+    colD = lambda i: 2 + n + i              # drawdown vs all-time peak, 1e-5 units
+    colNR = 2 + 2 * n                       # NAV row of each Friday, so level lookups stay short
+    NRL = get_column_letter(colNR)
+    wc.cell(row=2, column=colNR, value="NAV row")
+    for k, f in enumerate(fridays):
+        wc.cell(row=W0 + k, column=colNR, value=NAV_FIRST_ROW + (f - start).days)
+    nrr = f"${NRL}${W0}:${NRL}${wend}"
+    for i, e in enumerate(rk):
+        series = grid[(e["label"], "pri")]
+        levels = [series.get(f) for f in fridays]
+        wc.cell(row=2, column=colR(i), value=e["label"] + " | ret")
+        wc.cell(row=2, column=colD(i), value=e["label"] + " | dd")
+        first = next((k for k, v in enumerate(levels) if v is not None), None)
+        wc.cell(row=3, column=colR(i), value=(first + 1) if first is not None else 0)
+        peak = None
+        for k, v in enumerate(levels):
+            if v is None:
+                continue
+            if k > 0 and levels[k - 1] is not None and levels[k - 1]:
+                wc.cell(row=W0 + k, column=colR(i), value=int(round((v / levels[k - 1] - 1) * 1e5)))
+            peak = v if peak is None else max(peak, v)
+            wc.cell(row=W0 + k, column=colD(i), value=int(round((v / peak - 1) * 1e5)))
+
+    # ------------------------------------------------ control cells (row 1)
+    wc["B1"], wc["C1"] = "e", f'=IFERROR(MATCH(Tracker!$C$5,{wd},1),0)'
+    WINDOWS = [(1, "D1", "E1"), (3, "F1", "G1"), (5, "H1", "I1")]
+    for yrs, lab, cell in WINDOWS:
+        wc[lab] = f"s{yrs}"
+        wc[cell] = f'=IFERROR(MATCH(Tracker!$C$5-INT(365.25*{yrs})-1,{wd},1)+1,1)'
+    E = "'Risk calc'!$C$1"
+    START = {1: "'Risk calc'!$E$1", 3: "'Risk calc'!$G$1", 5: "'Risk calc'!$I$1"}
+    START_LOCAL = {1: "$E$1", 3: "$G$1", 5: "$I$1"}
+
+    # ------------------------------------------------ window blocks
+    nav_rng = f"NAV!$C:${NAV_LAST_COL}"
+    base = 2 + 2 * n + 2
+    block = {}                               # yrs -> (idx col, rows, first level col)
+    for yrs, _, _ in WINDOWS:
+        days = int(365.25 * yrs)
+        Wk = days // 7 + 2                   # always enough rows for the window
+        idx_col = base
+        block[yrs] = (idx_col, Wk, idx_col + 1)
+        base += 1 + 2 * n
+        wc.cell(row=2, column=idx_col, value=f"{yrs}Y week idx")
+        idxL = get_column_letter(idx_col)
+        for k in range(1, Wk + 1):
+            r = 4 + k
+            m = Wk - k
+            wc.cell(row=r, column=idx_col,
+                    value=f'=IF($C$1-{m}>=MAX(1,{START_LOCAL[yrs]}),$C$1-{m},"")')
+        for i, e in enumerate(rk):
+            cl = idx_col + 1 + 2 * i
+            L, DD = get_column_letter(cl), get_column_letter(cl + 1)
+            wc.cell(row=2, column=cl, value=e["label"] + f" | {yrs}Y level")
+            wc.cell(row=2, column=cl + 1, value=e["label"] + " | dd")
+            for k in range(1, Wk + 1):
+                r = 4 + k
+                # 1/(1/x) turns an empty cell (0), or a blank idx, into an error that IFERROR
+                # blanks; real levels are positive so they pass through unchanged.
+                wc[f"{L}{r}"] = (f'=IFERROR(1/(1/INDEX({nav_rng},INDEX({nrr},${idxL}{r}),'
+                                 f'{e["pri_navcol"]})),"")')
+                # expanding MAX over the level column: cells before the window are "" (text),
+                # which MAX ignores, so this is the running peak from the window start
+                wc[f"{DD}{r}"] = f'=IF({L}{r}="","",{L}{r}/MAX({L}$5:{L}{r})-1)'
+
+    # ------------------------------------------------ the Risk sheet itself
     cols = [("B", "Index Name", 34), ("C", "Basis", 8),
             ("D", "Vol 1Y", 10), ("E", "Vol 3Y", 10), ("F", "Vol 5Y", 10),
             ("G", "Max DD 1Y", 11), ("H", "Max DD 3Y", 11), ("I", "Max DD 5Y", 11),
@@ -869,57 +980,45 @@ def build_risk(ws, entries, grid, end):
         ws.column_dimensions[letter].width = width
     ws.row_dimensions[5].height = 28
 
-    def weekly(series_map):
-        return [(d, v) for d, v in sorted(series_map.items()) if d.weekday() == 4]
-
-    def vol(pts, years):
-        cutoff = end - timedelta(days=int(365.25 * years))
-        w = [v for d, v in pts if d >= cutoff]
-        if len(w) < 30:
-            return None
-        rets = [w[i] / w[i - 1] - 1 for i in range(1, len(w)) if w[i - 1]]
-        return statistics.stdev(rets) * (52 ** 0.5) if len(rets) >= 20 else None
-
-    def maxdd(pts, years=None):
-        w = pts if not years else [(d, v) for d, v in pts
-                                   if d >= end - timedelta(days=int(365.25 * years))]
-        if len(w) < 10:
-            return None, None
-        peak, worst, worst_d = w[0][1], 0.0, None
-        for d, v in w:
-            peak = max(peak, v)
-            if peak and v / peak - 1 < worst:
-                worst, worst_d = v / peak - 1, d
-        return worst, worst_d
-
     r = 6
-    for group, es in blocks(entries, [g for g in dict.fromkeys(e["group"] for e in entries)]):
-        rows = [e for e in es if e["label"] not in NOT_MEANINGFUL and grid[(e["label"], "pri")]]
-        if not rows:
-            continue
+    ent_i = 0
+    for group, rows in layout:
         r1 = r
         band(ws, r, 2, 11, group)
         r += 1
         for e in rows:
-            pts = weekly(grid[(e["label"], "pri")])
-            if not pts:
-                continue
-            dd_all, dd_date = maxdd(pts)
-            vals = [display_name(e), "TR" if e["label"] in NOT_LIKE_FOR_LIKE else "PRI",
-                    vol(pts, 1), vol(pts, 3), vol(pts, 5),
-                    maxdd(pts, 1)[0], maxdd(pts, 3)[0], maxdd(pts, 5)[0], dd_all, dd_date]
-            for i, v in enumerate(vals):
-                c = ws.cell(row=r, column=2 + i, value=v)
-                if i == 0:
-                    c.fill = PatternFill("solid", fgColor=NAME_FILL)
-                    c.font = Font(color="FFFFFF")
-                    c.alignment = Alignment(horizontal="left", indent=1)
-                else:
-                    c.alignment = Alignment(horizontal="center")
-                if 2 <= i <= 8:
-                    c.number_format = "0.0%"
-                if i == 9:
-                    c.number_format = "dd-mm-yyyy"
+            i = ent_i
+            ent_i += 1
+            Rc = get_column_letter(colR(i))
+            Dc = get_column_letter(colD(i))
+            Rr = f"'Risk calc'!${Rc}${W0}:${Rc}${wend}"
+            Dr = f"'Risk calc'!${Dc}${W0}:${Dc}${wend}"
+            first = f"'Risk calc'!${Rc}$3"
+            ws[f"B{r}"] = display_name(e)
+            ws[f"C{r}"] = "TR" if e["label"] in NOT_LIKE_FOR_LIKE else "PRI"
+            for j, yrs in enumerate((1, 3, 5)):
+                rng = f"INDEX({Rr},{START[yrs]}+1):INDEX({Rr},{E})"
+                # E < 1 means the date is before the first week of data; INDEX(range, 0) would
+                # return the WHOLE column there, so the guard is not optional
+                ws.cell(row=r, column=4 + j, value=(
+                    f'=IFERROR(IF({E}<1,"",IF(COUNT({rng})>=29,STDEV({rng})*SQRT(52)/100000,"")),"")'))
+                idx_col, Wk, lcol = block[yrs]
+                ddc = get_column_letter(lcol + 2 * i + 1)
+                ddr = f"'Risk calc'!${ddc}$5:${ddc}${4 + Wk}"
+                ws.cell(row=r, column=7 + j, value=(
+                    f'=IFERROR(IF(COUNT({ddr})>=10,MIN({ddr}),""),"")'))
+            inc = f"INDEX({Dr},{first}):INDEX({Dr},{E})"
+            ws[f"J{r}"] = f'=IFERROR(IF(AND({first}>0,{E}-{first}+1>=10),MIN({inc})/100000,""),"")'
+            ws[f"K{r}"] = (f'=IFERROR(IF(J{r}="","",IF(J{r}=0,"",INDEX({wdx},'
+                           f'{first}-1+MATCH(MIN({inc}),{inc},0)))),"")')
+            ws[f"B{r}"].fill = PatternFill("solid", fgColor=NAME_FILL)
+            ws[f"B{r}"].font = Font(color="FFFFFF")
+            ws[f"B{r}"].alignment = Alignment(horizontal="left", indent=1)
+            for ci in range(3, 12):
+                ws.cell(row=r, column=ci).alignment = Alignment(horizontal="center")
+            for ci in range(4, 11):
+                ws.cell(row=r, column=ci).number_format = "0.0%"
+            ws[f"K{r}"].number_format = "dd-mm-yyyy"
             r += 1
         outline(ws, r1, r - 1, 2, 11)
     ws.sheet_view.showGridLines = False
@@ -1121,6 +1220,7 @@ def main():
     ws_cov = wb.create_sheet("Coverage")
     ws_nav = wb.create_sheet("NAV")
     ws_ir = wb.create_sheet("Indices Return")
+    ws_riskcalc = wb.create_sheet("Risk calc")
 
     last_row = build_nav(ws_nav, entries, grid, start, end)
     build_indices_return(ws_ir, entries, last_row)
@@ -1134,7 +1234,7 @@ def main():
                   datetime(end.year, end.month, end.day), last_row, default)
     build_calendar_years(ws_cal, entries, groups, last_row,
                          max(start.year + 1, end.year - 10), end.year)
-    build_risk(ws_risk, entries, grid, end)
+    build_risk(ws_risk, ws_riskcalc, entries, grid, start, end, last_row)
     build_movers(ws_mov, entries, last_row)
     build_coverage(ws_cov, entries, grid, notes)
 
