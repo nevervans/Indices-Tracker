@@ -836,95 +836,6 @@ def build_calendar_years(ws, entries, groups, last_row, first_year, last_year):
     ws.sheet_view.showGridLines = False
 
 
-def build_risk(ws, entries, grid, end):
-    """Volatility and drawdown, computed here rather than in Excel.
-
-    Sampled weekly on Fridays: the NAV grid is forward-filled across weekends
-    and holidays, so a daily standard deviation off it would be diluted by the
-    zero-return rows and understate volatility by about a sixth.
-
-    One basis for every row. Price series exist for all indices and total
-    return does not (BSE TRI is missing), so using TRI where available would
-    put different bases side by side in one column.
-    """
-    import statistics
-
-    ws["B2"] = "Risk"
-    ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = (f"Annualised volatility and peak-to-trough drawdown, weekly sampled, price return, "
-                f"as at {end:%d-%m-%Y}. Computed at build time - these do not move with the "
-                f"Analysis Date or the basis toggle.")
-    ws["B3"].font = Font(italic=True, size=9, color=GREY)
-
-    cols = [("B", "Index Name", 34), ("C", "Basis", 8),
-            ("D", "Vol 1Y", 10), ("E", "Vol 3Y", 10), ("F", "Vol 5Y", 10),
-            ("G", "Max DD 1Y", 11), ("H", "Max DD 3Y", 11), ("I", "Max DD 5Y", 11),
-            ("J", "Max DD since inception", 15), ("K", "Worst DD date", 13)]
-    for letter, title, width in cols:
-        c = ws[f"{letter}5"]
-        c.value = title
-        c.font = hdr_font()
-        c.fill = PatternFill("solid", fgColor=HDR_NAME_FILL if letter == "B" else HDR_PERIOD_FILL)
-        c.alignment = Alignment(horizontal="center", wrap_text=True)
-        ws.column_dimensions[letter].width = width
-    ws.row_dimensions[5].height = 28
-
-    def weekly(series_map):
-        return [(d, v) for d, v in sorted(series_map.items()) if d.weekday() == 4]
-
-    def vol(pts, years):
-        cutoff = end - timedelta(days=int(365.25 * years))
-        w = [v for d, v in pts if d >= cutoff]
-        if len(w) < 30:
-            return None
-        rets = [w[i] / w[i - 1] - 1 for i in range(1, len(w)) if w[i - 1]]
-        return statistics.stdev(rets) * (52 ** 0.5) if len(rets) >= 20 else None
-
-    def maxdd(pts, years=None):
-        w = pts if not years else [(d, v) for d, v in pts
-                                   if d >= end - timedelta(days=int(365.25 * years))]
-        if len(w) < 10:
-            return None, None
-        peak, worst, worst_d = w[0][1], 0.0, None
-        for d, v in w:
-            peak = max(peak, v)
-            if peak and v / peak - 1 < worst:
-                worst, worst_d = v / peak - 1, d
-        return worst, worst_d
-
-    r = 6
-    for group, es in blocks(entries, [g for g in dict.fromkeys(e["group"] for e in entries)]):
-        rows = [e for e in es if e["label"] not in NOT_MEANINGFUL and grid[(e["label"], "pri")]]
-        if not rows:
-            continue
-        r1 = r
-        band(ws, r, 2, 11, group)
-        r += 1
-        for e in rows:
-            pts = weekly(grid[(e["label"], "pri")])
-            if not pts:
-                continue
-            dd_all, dd_date = maxdd(pts)
-            vals = [display_name(e), "TR" if e["label"] in NOT_LIKE_FOR_LIKE else "PRI",
-                    vol(pts, 1), vol(pts, 3), vol(pts, 5),
-                    maxdd(pts, 1)[0], maxdd(pts, 3)[0], maxdd(pts, 5)[0], dd_all, dd_date]
-            for i, v in enumerate(vals):
-                c = ws.cell(row=r, column=2 + i, value=v)
-                if i == 0:
-                    c.fill = PatternFill("solid", fgColor=NAME_FILL)
-                    c.font = Font(color="FFFFFF")
-                    c.alignment = Alignment(horizontal="left", indent=1)
-                else:
-                    c.alignment = Alignment(horizontal="center")
-                if 2 <= i <= 8:
-                    c.number_format = "0.0%"
-                if i == 9:
-                    c.number_format = "dd-mm-yyyy"
-            r += 1
-        outline(ws, r1, r - 1, 2, 11)
-    ws.sheet_view.showGridLines = False
-
-
 def build_movers(ws, entries, last_row):
     """Best and worst performers over a chosen period, live off Indices Return.
     Ranked within ONE universe at a time: Indian indices are in rupees on the
@@ -1116,7 +1027,6 @@ def main():
     ws_tracker = wb.create_sheet("Tracker")
     ws_peaks = wb.create_sheet("Peaks & Lows")
     ws_cal = wb.create_sheet("Calendar Years")
-    ws_risk = wb.create_sheet("Risk")
     ws_mov = wb.create_sheet("Movers")
     ws_cov = wb.create_sheet("Coverage")
     ws_nav = wb.create_sheet("NAV")
@@ -1134,7 +1044,6 @@ def main():
                   datetime(end.year, end.month, end.day), last_row, default)
     build_calendar_years(ws_cal, entries, groups, last_row,
                          max(start.year + 1, end.year - 10), end.year)
-    build_risk(ws_risk, entries, grid, end)
     build_movers(ws_mov, entries, last_row)
     build_coverage(ws_cov, entries, grid, notes)
 
