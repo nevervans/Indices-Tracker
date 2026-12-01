@@ -406,6 +406,8 @@ NO_COLOUR_GROUPS = {"Volatility", "Currency and Gold", "Debt Indices"}
 NOT_LIKE_FOR_LIKE = {"DAX (Germany)"}   # total-return series inside a price-index group
 NOT_MEANINGFUL = {"India VIX"}          # a level, not an investable index
 MIN_PEERS = 4                           # fewer than this and a ranking is noise
+# Indian digit grouping (12,34,567.89) for index levels; Excel has no built-in switch for it
+INR_FMT = "[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;##,##0.00"
 
 GREEN = DifferentialStyle(fill=PatternFill(bgColor="C6EFCE"), font=Font(color="006100"))
 RED = DifferentialStyle(fill=PatternFill(bgColor="FFC7CE"), font=Font(color="9C0006"))
@@ -510,6 +512,22 @@ def build_tracker(ws, entries, groups, asof, last_row, basis_default="TRI"):
     dv.error = "Choose TRI (total return, dividends reinvested) or PRI (price return)."
     ws.add_data_validation(dv)
     dv.add(ws["C6"])
+
+    # An out-of-range date does not error, it just turns the whole sheet to N/A,
+    # which looks like a broken file. Refuse it, and say so if it gets in anyway.
+    in_range = (f"AND(ISNUMBER($C$5),$C$5>=DATE(2001,1,1),"
+                f"$C$5<=MAX(NAV!$B${NAV_FIRST_ROW}:$B${last_row}))")
+    dv5 = DataValidation(type="custom", formula1=in_range, allow_blank=False)
+    dv5.showErrorMessage = True
+    dv5.errorTitle = "Analysis Date"
+    dv5.error = "Enter a date from 01-01-2001 up to the Data Updated date shown below the table."
+    ws.add_data_validation(dv5)
+    dv5.add(ws["C5"])
+    ws["B7"] = f'=IF({in_range},"","Date outside data range")'
+    ws["B7"].font = Font(bold=True, size=9, color="C00000")
+    ws["B1"] = ("If this sheet looks empty, click Enable Editing at the top: values are "
+                "calculated when the file opens, and Protected View does not calculate.")
+    ws["B1"].font = Font(italic=True, size=8, color=GREY)
 
     ws["E5"] = ('TRI = total return, dividends reinvested. PRI = price only. The switch applies '
                 'to Indian indices; global indices, currencies and commodities have one series. '
@@ -675,7 +693,7 @@ def build_peaks(ws, entries, groups, last_row):
             ws[f"J{r}"] = f'=IFERROR(IF({at_peak},"-",$G{r}/$D{r}-1),"")'
             ws[f"K{r}"] = f'=IFERROR($C$5-$E{r},"")'
             for letter in ("C", "D", "G"):
-                ws[f"{letter}{r}"].number_format = "#,##0.00"
+                ws[f"{letter}{r}"].number_format = INR_FMT
             for letter in ("E", "H"):
                 ws[f"{letter}{r}"].number_format = "dd-mm-yyyy"
             for letter in ("F", "I", "J"):
@@ -985,6 +1003,22 @@ def build_movers(ws, entries, last_row):
     ws.sheet_view.showGridLines = False
 
 
+def protect_sheets(wb):
+    """Lock every sheet so a stray keystroke cannot overwrite a formula in a file
+    that goes company-wide, leaving only the input cells editable. No password:
+    this stops accidents, not people. Review > Unprotect Sheet removes it.
+    Column widths, row heights, filtering and sorting stay allowed."""
+    from openpyxl.styles.protection import Protection
+    for ws in wb.worksheets:
+        ws.protection.sheet = True
+        for attr in ("formatColumns", "formatRows", "autoFilter", "sort"):
+            setattr(ws.protection, attr, False)      # False = allowed
+    for sheet, cells in {"Tracker": ("C5", "C6"), "Peaks & Lows": ("C6",),
+                         "Movers": ("C5", "C6")}.items():
+        for c in cells:
+            wb[sheet][c].protection = Protection(locked=False)
+
+
 SEED_MAP = {
     "C": ("Nifty 50", "tri"), "D": ("Nifty 50", "pri"), "E": ("Sensex", "pri"),
     "F": ("Nifty Next 50", "tri"), "G": ("Nifty Next 50", "pri"),
@@ -1023,6 +1057,7 @@ def main():
     ap.add_argument("--history-dir", default="history")
     ap.add_argument("--seed-from", help="v1 workbook to pull series from instead of the cache")
     ap.add_argument("--output", required=True)
+    ap.add_argument("--no-protect", action="store_true", help="leave sheets unprotected")
     ap.add_argument("--default-basis", choices=["TRI", "PRI", "auto"], default="TRI",
                     help="value Tracker!C6 opens on. auto = whichever side has more series")
     args = ap.parse_args()
@@ -1103,6 +1138,8 @@ def main():
     build_movers(ws_mov, entries, last_row)
     build_coverage(ws_cov, entries, grid, notes)
 
+    if not args.no_protect:
+        protect_sheets(wb)
     wb.calculation.fullCalcOnLoad = True
     wb.save(args.output)
     print(f"NAV rows {NAV_FIRST_ROW}-{last_row}, {len(entries)} indices x 2 bases")
