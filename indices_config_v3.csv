@@ -39,8 +39,7 @@ Nifty100 ESG,Sectoral Indices,dual,nse_price,NIFTY100 ESG,nse_tri,NIFTY100 ESG,n
 Nifty Oil & Gas,Sectoral Indices,dual,nse_price,NIFTY OIL & GAS,nse_tri,NIFTY OIL & GAS,native,
 Nifty Energy,Sectoral Indices,dual,nse_price,NIFTY ENERGY,nse_tri,NIFTY ENERGY,native,
 Nifty IT,Sectoral Indices,dual,nse_price,NIFTY IT,nse_tri,NIFTY IT,native,
-Nifty 10 Yr Benchmark G-Sec,Debt Indices,dual,nse_price,NIFTY 10 YR BENCHMARK G-SEC,nse_tri,NIFTY 10 YR BENCHMARK G-SEC,native,"NSE publishes both bases. The TRI is the one to quote - a bond index price return strips the coupon, which is most of the return."
-Nifty 5 Yr Benchmark G-Sec,Debt Indices,dual,nse_price,NIFTY 5 YR BENCHMARK G-SEC,nse_tri,NIFTY 5 YR BENCHMARK G-SEC,native,
+Nifty 10 Yr Benchmark G-Sec,Debt Indices,single,nse_price,NIFTY 10 YR BENCHMARK G-SEC,,,n/a,"Single series. NSE publishes this index with base 1000 on 03-01-2011 and it compounds at about 6.3% a year, which is a total-return profile (a price-only bond index would barely move). It has no separate TRI feed, so it is shown on one basis whatever the toggle says."
 India VIX,Volatility,single,nse_price,INDIA VIX,,,n/a,"A volatility level, not an investable index. Short-period changes are meaningful; the multi-year CAGR columns are not - read them as N/M."
 S&P 500 (US),Global Indices (Local Ccy),single,yahoo,^GSPC,,,n/a,^SP500TR is S&P's own gross total return index. USD.
 Nasdaq 100 (US),Global Indices (Local Ccy),single,yahoo,^NDX,,,n/a,^XNDX is the Nasdaq-100 Total Return index. USD.

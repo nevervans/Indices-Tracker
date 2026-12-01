@@ -59,17 +59,36 @@ def probe_eastmoney(symbol, frm, to):
 
 
 def dump_bse_names(pattern=None):
-    """BSE's own catalogue. Grep it for TRI / Total Return rather than
-    guessing that SPBSUTIP's total-return twin is SPBSUTIT."""
+    """BSE's own catalogue. fetchIndexNames() returns raw JSON whose nesting
+    is not documented, so walk it recursively and print every record, rather
+    than assuming a shape. Grep for TRI / Total Return instead of guessing
+    that SPBSUTIP's total-return twin is SPBSUTIT."""
     from bse import BSE
     with BSE(download_folder=".bse_probe") as b:
         names = b.fetchIndexNames()
-    print(f"{len(names)} BSE index entries\n")
-    for item in names:
-        text = str(item)
+
+    records = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if any(isinstance(v, (str, int, float)) for v in node.values()):
+                records.append(node)
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(names)
+    shown = 0
+    for rec in records:
+        text = " | ".join(f"{k}={v}" for k, v in rec.items())
         if pattern and pattern.lower() not in text.lower():
             continue
         print("  " + text)
+        shown += 1
+    print(f"\n{shown} of {len(records)} BSE index records shown")
 
 
 def run(config_path, only=None):

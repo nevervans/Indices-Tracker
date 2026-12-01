@@ -65,7 +65,7 @@ def save(path, series, key):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", newline="") as f:
         f.write(f"#source:{key}\n")
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["date", "value"])
         for d, v in sorted(series):
             w.writerow([d.strftime("%Y-%m-%d"), v])

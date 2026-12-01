@@ -117,7 +117,7 @@ def main():
 
         with open(path, "w", newline="") as f:
             f.write(f"#source:{source}:{symbol}\n")
-            w = csv.writer(f)
+            w = csv.writer(f, lineterminator="\n")
             w.writerow(["date", "value"])
             for d, v in pts:
                 w.writerow([d.strftime("%Y-%m-%d"), v])
