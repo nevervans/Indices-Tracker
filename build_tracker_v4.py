@@ -291,10 +291,6 @@ def build_nav(ws, entries, grid, start, end):
     ws["B4"].font = Font(bold=True)
     ws["C4"] = datetime.now()
     ws["C4"].number_format = "dd-mm-yyyy hh:mm"
-    ws["B5"] = "Rows are calendar days, forward-filled across weekends and holidays, "
-    ws["B6"] = f"and stopped {MAX_FFILL_DAYS} days after a series' last real observation."
-    for c in ("B5", "B6"):
-        ws[c].font = Font(italic=True, size=9, color=GREY)
 
     ws["B14"] = "Date"
     ws["B14"].font = hdr_font()
@@ -478,22 +474,12 @@ def legend(ws, r, col=2):
     b.fill = PatternFill("solid", fgColor="FFC7CE")
     b.font = Font(size=9, color="9C0006")
     b.alignment = Alignment(horizontal="center")
-    ws.cell(row=r + 1, column=col, value=(
-        "Ranked within each section only, so like is compared with like (at least one "
-        "green and one red per section). Sections with fewer than 4 indices, and Debt, "
-        "Volatility and Currency & Gold, are not coloured.")).font = Font(italic=True, size=8, color=GREY)
-    ws.cell(row=r + 2, column=col, value=(
-        "* DAX is a total-return index (no free price series exists), so it is left out of "
-        "the ranking. Global indices are in local currency; MSCI EM / World are USD ETFs.")
-            ).font = Font(italic=True, size=8, color=GREY)
 
 
 def build_tracker(ws, entries, groups, asof, last_row, basis_default="TRI"):
     LAST = 17   # column Q
     ws["C2"] = "CA Equity Markets Tracker"
     ws["C2"].font = Font(bold=True, size=18, color=NAVY)
-    ws["C3"] = "Index performance across Indian and global markets"
-    ws["C3"].font = Font(italic=True, size=10, color=GREY)
 
     ws["B5"] = "Analysis Date"
     ws["C5"] = asof
@@ -510,6 +496,8 @@ def build_tracker(ws, entries, groups, asof, last_row, basis_default="TRI"):
 
     dv = DataValidation(type="list", formula1='"TRI,PRI"', allow_blank=False)
     dv.error = "Choose TRI (total return, dividends reinvested) or PRI (price return)."
+    dv.prompt = "TRI = with dividends reinvested. PRI = price only."
+    dv.showInputMessage = True
     ws.add_data_validation(dv)
     dv.add(ws["C6"])
 
@@ -520,21 +508,17 @@ def build_tracker(ws, entries, groups, asof, last_row, basis_default="TRI"):
     dv5 = DataValidation(type="custom", formula1=in_range, allow_blank=False)
     dv5.showErrorMessage = True
     dv5.errorTitle = "Analysis Date"
-    dv5.error = "Enter a date from 01-01-2001 up to the Data Updated date shown below the table."
+    dv5.error = "Enter a date from 01-01-2001 up to the latest data date."
+    dv5.prompt = "Enter a date from 01-01-2001 up to the latest data date."
+    dv5.showInputMessage = True
     ws.add_data_validation(dv5)
     dv5.add(ws["C5"])
     ws["B7"] = f'=IF({in_range},"","Date outside data range")'
     ws["B7"].font = Font(bold=True, size=9, color="C00000")
-    ws["B1"] = ("If this sheet looks empty, click Enable Editing at the top: values are "
-                "calculated when the file opens, and Protected View does not calculate.")
-    ws["B1"].font = Font(italic=True, size=8, color=GREY)
 
-    ws["E5"] = ('TRI = total return, dividends reinvested. PRI = price only. The switch applies '
-                'to Indian indices; global indices, currencies and commodities have one series. '
-                'N/A means that basis is not published for that index - see Coverage.')
+    ws["E5"] = "TRI is not available for BSE indices (shows N/A)."
     ws["E5"].font = Font(italic=True, size=9, color=GREY)
-    ws["E5"].alignment = Alignment(vertical="top", wrap_text=True)
-    ws.merge_cells("E5:N6")
+    ws["E5"].alignment = Alignment(vertical="top")
 
     ws.column_dimensions["B"].width = 34
     ws.column_dimensions["O"].width = 2
@@ -598,13 +582,6 @@ def build_tracker(ws, entries, groups, asof, last_row, basis_default="TRI"):
             for col in list(range(3, 15)) + [16]:
                 add_rank_cf(ws, get_column_letter(col), rk_first, rk_last)
 
-    ws.cell(row=r + 1, column=2, value="Data updated as of").font = Font(bold=True, size=9)
-    d = ws.cell(row=r + 1, column=3, value=f"=MAX(NAV!$B${NAV_FIRST_ROW}:$B${last_row})")
-    d.number_format = "dd-mm-yyyy"
-    d.alignment = Alignment(horizontal="center")
-    ws.cell(row=r + 2, column=2, value=(
-        "Analysis Date must fall on or before the Data Updated date above, "
-        "and on or after 01-01-2001.")).font = Font(italic=True, size=9, color=GREY)
     legend(ws, r + 4)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
@@ -618,8 +595,8 @@ def build_peaks(ws, entries, groups, last_row):
     LAST = 11   # column K
     ws["B2"] = "Peaks & Lows"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = ("Peak = highest level in the window, and the first date it was reached. Bottom = "
-                "lowest level after that peak. Basis follows Tracker!C6 for Indian indices.")
+    ws["B3"] = ("Peak = highest level in the period. Bottom = lowest level after that peak. "
+                "Indian indices follow the TRI/PRI choice on the Tracker.")
     ws["B3"].font = Font(italic=True, size=9, color=GREY)
 
     ws["B5"] = "Analysis Date"
@@ -634,8 +611,7 @@ def build_peaks(ws, entries, groups, last_row):
     ws["C6"].font = Font(bold=True)
     for c in ("B5", "B6"):
         ws[c].font = Font(bold=True, size=10)
-    ws["E6"] = ("Use 3 or 5 to read the current cycle; all-time can reach back to 2001 "
-                "(Nifty Realty peaks in 2008).")
+    ws["E6"] = "Enter number of years, e.g. 3 or 5. 0 = all data (since 2001)."
     ws["E6"].font = Font(italic=True, size=9, color=GREY)
 
     # helper cells live in hidden columns M:O, away from anything a reader sees
@@ -718,9 +694,6 @@ def build_peaks(ws, entries, groups, last_row):
 def build_coverage(ws, entries, grid, notes):
     ws["B2"] = "Coverage & basis"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = ("Every line states what it is measured on. Where a basis is not published by the "
-                "index provider, the Tracker shows N/A rather than substituting the other basis.")
-    ws["B3"].font = Font(italic=True, size=9, color=GREY)
 
     cols = [("B", "Index", 32), ("C", "Group", 24), ("D", "Basis", 9), ("E", "PRI source", 12),
             ("F", "PRI symbol", 22), ("G", "PRI from", 11), ("H", "PRI to", 11),
@@ -766,8 +739,8 @@ def build_calendar_years(ws, entries, groups, last_row, first_year, last_year):
     that has not happened yet."""
     ws["B2"] = "Calendar year returns"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = ("Discrete year-on-year returns, 31-Dec to 31-Dec. The right-hand column runs to "
-                "the Analysis Date. Basis follows Tracker!C6 for Indian indices.")
+    ws["B3"] = ("Return for each calendar year (31 Dec to 31 Dec). The last column runs to the "
+                "Analysis Date. Indian indices follow the TRI/PRI choice on the Tracker.")
     ws["B3"].font = Font(italic=True, size=9, color=GREY)
     ws["B5"] = "Analysis Date"
     ws["B5"].font = Font(bold=True, size=10)
@@ -858,9 +831,8 @@ def build_risk(ws, wc, entries, grid, start, end, last_row):
     """
     ws["B2"] = "Risk"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = ("Annualised volatility and peak-to-trough drawdown, weekly sampled, price return, "
-                "measured to the Analysis Date set on the Tracker (C5). Windows are the 1, 3 and 5 "
-                "years ending on that date.")
+    ws["B3"] = ("Volatility and biggest fall from peak, using weekly price returns up to the "
+                "Analysis Date, over 1, 3 and 5 years.")
     ws["B3"].font = Font(italic=True, size=9, color=GREY)
     ws["B4"] = "As at"
     ws["B4"].font = Font(bold=True, size=10)
@@ -1031,8 +1003,9 @@ def build_movers(ws, entries, last_row):
     would compare different things."""
     ws["B2"] = "Top & bottom movers"
     ws["B2"].font = Font(bold=True, size=14, color=NAVY)
-    ws["B3"] = ("Ranked within one universe over the chosen period, on the Analysis Date and basis "
-                "set on the Tracker. Debt, volatility, currencies and commodities are excluded.")
+    ws["B3"] = ("Best and worst performers for the chosen period, as of the Analysis Date and "
+                "TRI/PRI choice on the Tracker. Debt, volatility, currencies and commodities "
+                "are excluded.")
     ws["B3"].font = Font(italic=True, size=9, color=GREY)
 
     for rr, label, default, options in (
@@ -1092,9 +1065,6 @@ def build_movers(ws, entries, last_row):
             c.alignment = Alignment(horizontal="center")
             c.fill = PatternFill("solid", fgColor=fill)
         outline(ws, 8, 18, base, base + 1)
-    ws["B20"] = ("Indian equity lists up to 10 each way. Global equity has about a dozen "
-                 "indices, so it lists the top and bottom half instead.")
-    ws["B20"].font = Font(italic=True, size=8, color=GREY)
     for rr in range(scratch_top - 1, scratch_bot + 2):
         ws.row_dimensions[rr].hidden = True
     for letter in ("E", "F"):
@@ -1157,7 +1127,7 @@ def main():
     ap.add_argument("--seed-from", help="v1 workbook to pull series from instead of the cache")
     ap.add_argument("--output", required=True)
     ap.add_argument("--no-protect", action="store_true", help="leave sheets unprotected")
-    ap.add_argument("--default-basis", choices=["TRI", "PRI", "auto"], default="TRI",
+    ap.add_argument("--default-basis", choices=["TRI", "PRI", "auto"], default="PRI",
                     help="value Tracker!C6 opens on. auto = whichever side has more series")
     args = ap.parse_args()
 
