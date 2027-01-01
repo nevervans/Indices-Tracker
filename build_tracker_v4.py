@@ -50,6 +50,7 @@ Usage:
 """
 import argparse
 import csv
+import math
 import os
 import re
 from bisect import bisect_right
@@ -883,6 +884,8 @@ def build_risk(ws, wc, entries, grid, start, end, last_row):
     for i, e in enumerate(rk):
         series = grid[(e["label"], "pri")]
         levels = [series.get(f) for f in fridays]
+        levels = [v if isinstance(v, (int, float)) and math.isfinite(v) and v > 0 else None
+                  for v in levels]
         wc.cell(row=2, column=colR(i), value=e["label"] + " | ret")
         wc.cell(row=2, column=colD(i), value=e["label"] + " | dd")
         first = next((k for k, v in enumerate(levels) if v is not None), None)
